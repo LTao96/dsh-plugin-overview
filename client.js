@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const PANEL_HIDDEN_KEY = 'dsh-plugin-overview:panel-hidden';
     const PROTECTED_PANEL_LABELS = new Set(['插件', '设置', '更多', 'Plugins', 'Settings', 'More']);
     let foldController = null;
+    let panelController = null;
     let sectionStore = null;
     let panelStore = null;
     let panelNavigator = null;
@@ -300,8 +301,12 @@ window.__ModuleLoader__.load({
 
     function useDashboardData() {
       const [state, setState] = useState({ loading: true, error: '', rows: [], groups: [], health: [], settings: { autoSummary: false } });
-      const load = async () => {
-        setState((prev) => ({ ...prev, loading: true, error: '' }));
+      const load = async (options = {}) => {
+        const quiet = options?.quiet === true;
+        // A toggle/note refresh must not swap the list for the loading line:
+        // that tears the table out of the DOM and sends the page back to the
+        // top. Keep the existing rows visible until the new payload arrives.
+        if (!quiet) setState((prev) => ({ ...prev, loading: prev.rows.length === 0, error: '' }));
         try {
           const response = await fetch('/plugin-overview/data.json', { credentials: 'same-origin', cache: 'no-store' });
           const body = await response.json();
@@ -315,7 +320,10 @@ window.__ModuleLoader__.load({
             settings: body.settings && typeof body.settings === 'object' ? body.settings : { autoSummary: false },
           });
         } catch (error) {
-          setState({ loading: false, error: error instanceof Error ? error.message : String(error), rows: [], groups: [], health: [], settings: { autoSummary: false } });
+          const message = error instanceof Error ? error.message : String(error);
+          setState((prev) => prev.rows.length > 0
+            ? { ...prev, loading: false, error: message }
+            : { loading: false, error: message, rows: [], groups: [], health: [], settings: { autoSummary: false } });
         }
       };
       useEffect(() => { void load(); }, []);
@@ -598,57 +606,140 @@ window.__ModuleLoader__.load({
       } catch {}
     }
 
-    function usePanelOrder() {
-      const [labels, setLabels] = useState([]);
-      const [order, setOrder] = useState(readPanelOrder);
-      const [hidden, setHidden] = useState(readPanelHidden);
-      const refresh = () => {
-        const next = panelLabels();
-        setLabels(next);
-        if (next.length === 0) return;
-        setOrder((prev) => {
-          const merged = [...prev.filter((label) => next.includes(label)), ...next.filter((label) => !prev.includes(label))];
-          writePanelOrder(merged);
-          return merged;
-        });
+    function createPanelController() {
+      let labels = [];
+      let order = readPanelOrder();
+      let hidden = readPanelHidden();
+      const listeners = new Set();
+      let observer = null;
+      const merged = () => [
+        ...order.filter((label) => labels.includes(label)),
+        ...labels.filter((label) => !order.includes(label)),
+      ];
+      const snapshot = () => ({ labels: merged(), hidden: new Set(hidden) });
+      const notify = () => {
+        const next = snapshot();
+        for (const listener of listeners) {
+          try { listener(next); } catch { /* a stale view must not break the controller */ }
+        }
       };
-      useEffect(() => {
-        refresh();
-        const observer = new MutationObserver(() => refresh());
-        observer.observe(document.body, { childList: true, subtree: true });
-        return () => observer.disconnect();
-      }, []);
-      useEffect(() => { applyPanelOrder(order, hidden); }, [order, labels, hidden]);
+      const persist = async () => {
+        try {
+          await fetch('/plugin-overview/panel', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ order: merged(), hidden: [...hidden] }),
+          });
+        } catch {
+          /* keep the in-memory layout; the next change retries */
+        }
+      };
+      const refresh = (force = false) => {
+        const next = panelLabels();
+        const changed = next.length !== labels.length || next.some((label, index) => label !== labels[index]);
+        if (changed) labels = next;
+        applyPanelOrder(merged(), hidden);
+        if (changed || force) notify();
+      };
+      const load = async () => {
+        const localOrder = readPanelOrder();
+        const localHidden = readPanelHidden();
+        let saved = null;
+        try {
+          const response = await fetch('/plugin-overview/panel', { credentials: 'same-origin', cache: 'no-store' });
+          const body = await response.json();
+          if (response.ok && body.ok === true && body.panel) saved = body.panel;
+        } catch {
+          /* the host route may not be ready yet; fall back to the browser copy */
+        }
+        if (saved) {
+          order = Array.isArray(saved.order) ? saved.order.filter((label) => typeof label === 'string') : [];
+          hidden = new Set(Array.isArray(saved.hidden) ? saved.hidden.filter((label) => typeof label === 'string') : []);
+          // One-time upgrade path: the old build only had localStorage. If the
+          // host copy is still empty, adopt whatever this browser remembers and
+          // write it into the cross-restart state file.
+          if (order.length === 0 && hidden.size === 0 && (localOrder.length > 0 || localHidden.size > 0)) {
+            order = localOrder;
+            hidden = localHidden;
+            void persist();
+          }
+        } else {
+          order = localOrder;
+          hidden = localHidden;
+          // Do not write an empty fallback back to the host: a transient route
+          // failure at startup must not erase the saved layout. The browser
+          // copy is applied for this session and a later edit will persist.
+        }
+        writePanelOrder(merged());
+        writePanelHidden(hidden);
+        refresh(true);
+      };
       const move = (label, delta) => {
-        setOrder((prev) => {
-          const next = [...prev];
-          const index = next.indexOf(label);
-          const target = index + delta;
-          if (index < 0 || target < 0 || target >= next.length) return prev;
-          [next[index], next[target]] = [next[target], next[index]];
-          writePanelOrder(next);
-          return next;
-        });
+        const next = merged();
+        const index = next.indexOf(label);
+        const target = index + delta;
+        if (index < 0 || target < 0 || target >= next.length) return;
+        [next[index], next[target]] = [next[target], next[index]];
+        order = next;
+        writePanelOrder(next);
+        applyPanelOrder(merged(), hidden);
+        notify();
+        void persist();
       };
       const toggleHidden = (label, visible) => {
         if (PROTECTED_PANEL_LABELS.has(label)) return;
-        setHidden((prev) => {
-          const next = new Set(prev);
-          if (visible) next.delete(label);
-          else next.add(label);
-          writePanelHidden(next);
-          return next;
-        });
+        if (visible) hidden.delete(label);
+        else hidden.add(label);
+        writePanelHidden(hidden);
+        applyPanelOrder(merged(), hidden);
+        notify();
+        void persist();
       };
       const reset = () => {
         clearPanelOrder();
-        const next = panelLabels();
-        setOrder(next);
-        setLabels(next);
-        setHidden(new Set());
+        order = [];
+        hidden = new Set();
+        applyPanelOrder([], new Set());
+        notify();
+        void persist();
       };
-      const ordered = [...order.filter((label) => labels.includes(label)), ...labels.filter((label) => !order.includes(label))];
-      return { labels: ordered, hidden, move, toggleHidden, reset };
+      return {
+        getSnapshot: snapshot,
+        subscribe(listener) {
+          listeners.add(listener);
+          listener(snapshot());
+          return () => listeners.delete(listener);
+        },
+        mount() {
+          refresh();
+          void load();
+          const target = document.body || document.documentElement;
+          if (!target) return;
+          observer = new MutationObserver(() => refresh());
+          observer.observe(target, { childList: true, subtree: true });
+        },
+        dispose() {
+          observer?.disconnect();
+          observer = null;
+          listeners.clear();
+        },
+        move,
+        toggleHidden,
+        reset,
+      };
+    }
+
+    function usePanelOrder(controller) {
+      const [state, setState] = useState(() => controller?.getSnapshot?.() || { labels: [], hidden: new Set() });
+      useEffect(() => controller?.subscribe?.(setState), [controller]);
+      return {
+        labels: state.labels,
+        hidden: state.hidden,
+        move: (label, delta) => controller?.move(label, delta),
+        toggleHidden: (label, visible) => controller?.toggleHidden(label, visible),
+        reset: () => controller?.reset(),
+      };
     }
 
     function createFoldController(getSections) {
@@ -770,7 +861,7 @@ window.__ModuleLoader__.load({
       const [fold, setFold] = useState(() => {
         try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; }
       });
-      const panelOrder = usePanelOrder();
+      const panelOrder = usePanelOrder(panelController);
       const sections = useSectionList();
       const panels = usePanelList();
       const [excluded, setExcluded] = useState(readExcluded);
@@ -889,7 +980,7 @@ window.__ModuleLoader__.load({
           // Without this, listBundles can still expose the pre-toggle bundle
           // for one render and the next click sends the same direction again.
           await new Promise((resolve) => setTimeout(resolve, 150));
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -944,7 +1035,7 @@ window.__ModuleLoader__.load({
         try {
           await postJson('/plugin-overview/settings', { autoSummary: checked });
           setNotice(checked ? copy.autoSummaryOn : copy.autoSummaryOff);
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setAutoSummary(!checked);
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
@@ -958,7 +1049,7 @@ window.__ModuleLoader__.load({
           await postJson('/plugin-overview/note', { packageName: row.packageName, text: noteDraft });
           setNotice(copy.noteSaved);
           setSelected(null);
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -973,7 +1064,7 @@ window.__ModuleLoader__.load({
           const body = await postJson('/plugin-overview/summarize', { packageName: row.packageName });
           setNotice(copy.noteGenerated);
           setSelected(null);
-          await reload();
+          await reload({ quiet: true });
           if (body?.note?.text) setNoteDraft(body.note.text);
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
@@ -989,7 +1080,7 @@ window.__ModuleLoader__.load({
           await postJson('/plugin-overview/group', { packageName: row.packageName, group });
           setNotice(copy.groupSaved);
           setSelected(null);
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -1011,7 +1102,7 @@ window.__ModuleLoader__.load({
           await postJson('/plugin-overview/group/create', { name });
           setManagedNewGroup('');
           setNotice(copy.groupCreated);
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -1036,7 +1127,7 @@ window.__ModuleLoader__.load({
           setGroupFilter('all');
           setRenameTarget(null);
           setRenameDraft('');
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -1052,7 +1143,7 @@ window.__ModuleLoader__.load({
           setNotice(copy.groupDeleted);
           setGroupFilter('all');
           if (selected?.group === name) setSelected(null);
-          await reload();
+          await reload({ quiet: true });
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         } finally {
@@ -1265,7 +1356,7 @@ window.__ModuleLoader__.load({
         notice !== '' && h('div', { className: 'pd-notice' }, notice),
         error !== '' && h('div', { className: 'pd-error' }, `${copy.failed}: ${error}`, h('button', { type: 'button', className: 'pd-refresh', onClick: reload, style: { marginLeft: 8 } }, copy.retry)),
         loading && h('div', { className: 'pd-muted' }, copy.loading),
-        !loading && !error && h('table', { className: 'pd-table' },
+        !loading && (error === '' || rows.length > 0) && h('table', { className: 'pd-table' },
           h('colgroup', null,
             h('col', { style: { width: '118px' } }),
             h('col', { style: { width: '24%' } }),
@@ -1512,16 +1603,21 @@ window.__ModuleLoader__.load({
         };
         const controller = createFoldController(listSections);
         foldController = controller;
+        const panels = createPanelController();
+        panelController = panels;
         ctx.effect(() => {
           controller.mount();
+          panels.mount();
           return () => {
             controller.dispose();
+            panels.dispose();
             if (foldController === controller) foldController = null;
+            if (panelController === panels) panelController = null;
             sectionStore = null;
             panelStore = null;
             panelNavigator = null;
           };
-        }, 'plugin-overview: persistent fold controller');
+        }, 'plugin-overview: persistent fold and sidebar controllers');
         ctx.effect(() => ctx.slots.subscribe('settings.section', () => controller.refresh()), 'plugin-overview: section ledger watch');
         ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',

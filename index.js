@@ -13,6 +13,7 @@ const GROUP_RENAME_ROUTE = '/plugin-overview/group/rename';
 const GROUP_CREATE_ROUTE = '/plugin-overview/group/create';
 const SUMMARIZE_ROUTE = '/plugin-overview/summarize';
 const SETTINGS_ROUTE = '/plugin-overview/settings';
+const PANEL_ROUTE = '/plugin-overview/panel';
 const DEBUG_ROUTE = '/plugin-overview/debug';
 const STATE_VERSION = 1;
 
@@ -97,6 +98,7 @@ function emptyState() {
   return {
     version: STATE_VERSION,
     settings: { autoSummary: false },
+    panel: { order: [], hidden: [] },
     notes: {},
     groups: {},
     groupOrder: [],
@@ -104,11 +106,30 @@ function emptyState() {
   };
 }
 
+function panelList(value, limit = 80) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const label = item.trim().slice(0, 40);
+    if (label === '' || seen.has(label)) continue;
+    seen.add(label);
+    out.push(label);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 function normalizeState(value) {
   const state = emptyState();
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return state;
   if (value.settings && typeof value.settings === 'object' && !Array.isArray(value.settings)) {
     state.settings.autoSummary = value.settings.autoSummary === true;
+  }
+  if (value.panel && typeof value.panel === 'object' && !Array.isArray(value.panel)) {
+    state.panel.order = panelList(value.panel.order);
+    state.panel.hidden = panelList(value.panel.hidden);
   }
   if (value.notes && typeof value.notes === 'object' && !Array.isArray(value.notes)) {
     for (const [name, note] of Object.entries(value.notes)) {
@@ -474,6 +495,7 @@ async function buildData(ctx) {
     profile: process.env.DSH_PROFILE || dir.split(/[\\/]/).pop() || 'profile',
     groups: state.groupOrder,
     settings: state.settings,
+    panel: state.panel,
     health,
     rows,
   };
@@ -537,6 +559,15 @@ async function setSettings(home, dir, request) {
   state.settings.autoSummary = body?.autoSummary === true;
   saveState(home, state);
   return state.settings;
+}
+
+async function setPanelLayout(home, dir, request) {
+  const body = JSON.parse(await readBody(request));
+  const state = loadState(home, dir);
+  state.panel.order = panelList(body?.order);
+  state.panel.hidden = panelList(body?.hidden);
+  saveState(home, state);
+  return state.panel;
 }
 
 async function setNote(home, dir, request) {
@@ -760,6 +791,29 @@ export function apply(ctx) {
         try {
           const home = process.env.DSH_HOME || join(homedir(), '.dsh');
           sendJson(response, 200, { ok: true, settings: await setSettings(home, resolveProfileDir(home), request) });
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: PANEL_ROUTE,
+      handler: async (request, response) => {
+        if (request.method !== 'GET' && request.method !== 'POST') {
+          response.writeHead(405, { allow: 'GET, POST' });
+          response.end();
+          return;
+        }
+        try {
+          const home = process.env.DSH_HOME || join(homedir(), '.dsh');
+          const dir = resolveProfileDir(home);
+          if (request.method === 'GET') {
+            const state = loadState(home, dir);
+            sendJson(response, 200, { ok: true, panel: state.panel });
+          } else {
+            sendJson(response, 200, { ok: true, panel: await setPanelLayout(home, dir, request) });
+          }
         } catch (error) {
           sendJson(response, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
         }

@@ -2,6 +2,15 @@
 
 [简体中文](./CHANGELOG.md) · **English**
 
+## 0.2.6
+
+- Main-sidebar order/visibility now lives in the host `state.json`, so it
+  survives a restart.
+- The sidebar controller mounts when the plugin loads, instead of waiting for
+  the overview settings page to open.
+- Toggle/note/group refreshes are quiet and keep the current list and scroll
+  position.
+
 ## 0.2.5
 
 - Main-sidebar moves now use CSS order and real DOM reordering, for hosts that

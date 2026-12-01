@@ -6,6 +6,7 @@ import { isVisualPackage, normalizeEnabled, normalizeState } from '../index.js';
 test('defaults keep automatic AI summaries off', () => {
   const state = normalizeState(null);
   assert.equal(state.settings.autoSummary, false);
+  assert.deepEqual(state.panel, { order: [], hidden: [] });
   assert.deepEqual(state.notes, {});
   assert.deepEqual(state.groups, {});
   assert.deepEqual(state.groupOrder, []);
@@ -27,6 +28,17 @@ test('normalization keeps notes, groups and explicit opt-in', () => {
   assert.equal(state.notes.beta.text, 'legacy string');
   assert.deepEqual(state.groups.tools, ['alpha', 'missing']);
   assert.deepEqual(state.groupOrder, ['tools']);
+});
+
+test('panel layout survives normalization and drops junk', () => {
+  const state = normalizeState({
+    panel: {
+      order: ['插件', '插件市场', '插件', '', 42, ' 启动台 '],
+      hidden: ['启动台', '启动台', null],
+    },
+  });
+  assert.deepEqual(state.panel.order, ['插件', '插件市场', '启动台']);
+  assert.deepEqual(state.panel.hidden, ['启动台']);
 });
 
 test('bundle disabled wins over stale enabled loader rows', () => {
