@@ -14,8 +14,11 @@ const GROUP_CREATE_ROUTE = '/plugin-overview/group/create';
 const SUMMARIZE_ROUTE = '/plugin-overview/summarize';
 const SETTINGS_ROUTE = '/plugin-overview/settings';
 const PANEL_ROUTE = '/plugin-overview/panel';
+const UPDATE_CHECK_ROUTE = '/plugin-overview/update-check';
 const DEBUG_ROUTE = '/plugin-overview/debug';
 const STATE_VERSION = 1;
+const UPDATE_CACHE_TTL_MS = 5 * 60 * 1000;
+const updateCheckCache = new Map();
 
 const SETTINGS = {
   '@linxin666/dsh-client-ui-skin-center': { label: '皮肤中心', navLabel: '皮肤中心', hint: '设置 → Web 扩展 → 皮肤' },
@@ -363,6 +366,136 @@ function normalizeEnabled(bundle, rowEntries, singleEntry) {
   return bundle?.enabled !== false;
 }
 
+function bundleCompatibility(bundle) {
+  if (!bundle) {
+    return { status: 'unknown', code: '', runtimeVersion: null, requirements: {}, message: '' };
+  }
+  const error = bundle.error;
+  if (!error) {
+    return { status: 'ok', code: '', runtimeVersion: null, requirements: {}, message: '' };
+  }
+  if (typeof error === 'string') {
+    return {
+      status: 'error',
+      code: 'error',
+      runtimeVersion: null,
+      requirements: {},
+      message: error.slice(0, 300),
+    };
+  }
+  const code = typeof error.code === 'string' ? error.code : 'error';
+  const issue = Array.isArray(error.incompatible) && error.incompatible.length > 0 ? error.incompatible[0] : null;
+  const requirements = issue?.requirements && typeof issue.requirements === 'object' && !Array.isArray(issue.requirements)
+    ? issue.requirements
+    : {};
+  const runtimeVersion = typeof issue?.runtimeVersion === 'string' ? issue.runtimeVersion : null;
+  if (code === 'incompatible-version') {
+    const required = Object.entries(requirements)
+      .filter(([, value]) => typeof value === 'string')
+      .map(([name, value]) => `${name} ${value}`)
+      .join(', ');
+    const host = runtimeVersion ? `DSH ${runtimeVersion}` : '当前 DSH';
+    return {
+      status: 'incompatible',
+      code,
+      runtimeVersion,
+      requirements,
+      message: `与${host} 不兼容${required ? `：需要 ${required}` : ''}`.slice(0, 300),
+    };
+  }
+  const diagnostic = typeof error.diagnostic === 'string'
+    ? error.diagnostic
+    : typeof error.message === 'string' ? error.message : '';
+  return {
+    status: 'error',
+    code,
+    runtimeVersion,
+    requirements,
+    message: `插件管理器报告 ${code}${diagnostic ? `：${diagnostic}` : ''}`.slice(0, 300),
+  };
+}
+
+function normalizeUpdateVersion(value) {
+  if (!value || typeof value !== 'object' || typeof value.version !== 'string' || value.version === '') return null;
+  const incompatible = value.incompatible && typeof value.incompatible === 'object' && !Array.isArray(value.incompatible)
+    ? value.incompatible
+    : null;
+  const requirements = incompatible?.requirements
+    && typeof incompatible.requirements === 'object'
+    && !Array.isArray(incompatible.requirements)
+    ? incompatible.requirements
+    : {};
+  return {
+    version: value.version,
+    tags: Array.isArray(value.tags) ? value.tags.filter((tag) => typeof tag === 'string').slice(0, 8) : [],
+    prerelease: value.prerelease === true,
+    publishedAt: typeof value.publishedAt === 'string' ? value.publishedAt : null,
+    deprecated: typeof value.deprecated === 'string' && value.deprecated.trim() !== ''
+      ? value.deprecated.trim().slice(0, 200)
+      : null,
+    incompatible: incompatible
+      ? {
+        runtimeVersion: typeof incompatible.runtimeVersion === 'string' ? incompatible.runtimeVersion : null,
+        requirements,
+      }
+      : null,
+  };
+}
+
+function summarizeUpdateCheck(result, packageName, installed) {
+  const base = {
+    packageName,
+    installed: typeof result?.installed === 'string' && result.installed !== '' ? result.installed : installed,
+  };
+  if (!result || result.status !== 'listed') {
+    return {
+      ...base,
+      status: 'refused',
+      problem: typeof result?.problem === 'string' ? result.problem : 'unknown',
+      reason: typeof result?.reason === 'string' && result.reason !== '' ? result.reason.slice(0, 300) : '无法读取更新信息',
+    };
+  }
+  const versions = (Array.isArray(result.versions) ? result.versions : [])
+    .map(normalizeUpdateVersion)
+    .filter(Boolean);
+  const latest = versions[0] || null;
+  const compatibleVersions = versions.filter((version) => !version.incompatible && !version.deprecated);
+  const latestCompatible = compatibleVersions.find((version) => !version.prerelease) || compatibleVersions[0] || null;
+  return {
+    ...base,
+    status: 'listed',
+    latest,
+    latestCompatible,
+    versions: versions.slice(0, 8),
+    newerCount: versions.length + (Number.isFinite(result.omitted) ? Math.max(0, result.omitted) : 0),
+  };
+}
+
+async function checkUpdate(ctx, dir, packageName) {
+  assertDependency(dir, packageName);
+  const pkg = readJson(join(dir, 'node_modules', packageName, 'package.json'), {});
+  const installed = typeof pkg.version === 'string' ? pkg.version : '';
+  const key = `${packageName}@${installed}`;
+  const cached = updateCheckCache.get(key);
+  if (cached && Date.now() - cached.at < UPDATE_CACHE_TTL_MS) {
+    return { ...cached.value, cached: true };
+  }
+  if (typeof ctx.pluginManager?.listVersions !== 'function') {
+    return {
+      packageName,
+      installed,
+      status: 'refused',
+      problem: 'unsupported',
+      reason: '当前宿主不支持更新检查',
+      cached: false,
+    };
+  }
+  const result = await ctx.pluginManager.listVersions(packageName);
+  const value = { ...summarizeUpdateCheck(result, packageName, installed), cached: false };
+  if (value.status === 'listed') updateCheckCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
 function installedAt(pkgDir) {
   try {
     const link = lstatSync(pkgDir).isSymbolicLink();
@@ -409,6 +542,7 @@ async function buildData(ctx) {
       const enabled = normalizeEnabled(bundle, rowEntries, singleEntry);
       const running = enabled && entries.some((entry) => entry.enabled !== false && entry.fiberPhase === 'active');
       const activeRows = enabled ? rowEntries.filter((row) => row.enabled !== false).length : 0;
+      const compatibility = bundleCompatibility(bundle);
       const meta = readPackageLocale(pkgDir);
       const noteEntry = notes[name];
       const note = typeof noteEntry?.text === 'string' && noteEntry.text.trim() !== '' ? noteEntry.text : '';
@@ -436,6 +570,7 @@ async function buildData(ctx) {
         installedAtApproximate: when.approximate,
         rows: rowEntries.length,
         activeRows,
+        compatibility,
       };
     });
   const rank = new Map(groupOrder.map((group, index) => [group, index]));
@@ -447,6 +582,25 @@ async function buildData(ctx) {
   });
   const health = [];
   for (const row of rows) {
+    if (row.compatibility.status === 'incompatible') {
+      health.push({
+        id: `compatibility:${row.packageName}`,
+        severity: 'error',
+        type: 'compatibility',
+        packageName: row.packageName,
+        name: row.name,
+        message: row.compatibility.message,
+      });
+    } else if (row.compatibility.status === 'error') {
+      health.push({
+        id: `bundle-error:${row.packageName}`,
+        severity: 'warn',
+        type: 'compatibility',
+        packageName: row.packageName,
+        name: row.name,
+        message: row.compatibility.message,
+      });
+    }
     if (row.failed) {
       health.push({
         id: `runtime-failed:${row.packageName}`,
@@ -456,7 +610,8 @@ async function buildData(ctx) {
         name: row.name,
         message: '运行状态为 failed，插件可能没有正常挂载',
       });
-    } else if (row.enabled && !row.running) {
+    } else if (row.enabled && !row.running
+      && (row.compatibility.status === 'ok' || row.compatibility.status === 'unknown')) {
       health.push({
         id: `runtime-inactive:${row.packageName}`,
         severity: 'warn',
@@ -838,6 +993,26 @@ export function apply(ctx) {
     }));
     disposers.push(ctx.webServer.register({
       kind: 'exact',
+      path: UPDATE_CHECK_ROUTE,
+      handler: async (request, response) => {
+        if (request.method !== 'POST') {
+          response.writeHead(405, { allow: 'POST' });
+          response.end();
+          return;
+        }
+        try {
+          const body = JSON.parse(await readBody(request));
+          const home = process.env.DSH_HOME || join(homedir(), '.dsh');
+          const dir = resolveProfileDir(home);
+          const result = await checkUpdate(ctx, dir, body?.packageName);
+          sendJson(response, 200, { ok: true, ...result });
+        } catch (error) {
+          sendJson(response, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+        }
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
       path: DEBUG_ROUTE,
       handler: async (request, response) => {
         if (request.method !== 'POST') {
@@ -883,4 +1058,13 @@ export function apply(ctx) {
   }, 'plugin-overview: auto summaries');
 }
 
-export { emptyState, isVisualPackage, normalizeEnabled, normalizeState };
+export {
+  buildData,
+  bundleCompatibility,
+  emptyState,
+  isVisualPackage,
+  normalizeEnabled,
+  normalizeState,
+  normalizeUpdateVersion,
+  summarizeUpdateCheck,
+};

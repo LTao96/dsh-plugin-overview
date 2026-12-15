@@ -39,12 +39,15 @@ npm 页面：https://www.npmjs.com/package/dsh-plugin-overview
 - 状态和版本来自 Host 的 `pluginManager` 服务。
 - 安装时间取包目录的创建时间；软链接安装会标记 `≈`。pnpm 重装/迁移可能刷新该时间，
   所以它是近似值。
-- 点击任意一行打开详情：版本、来源、安装时间、Loader 行、备注、启停、
-  打开设置，以及（匹配到主面板时）打开主面板。
+- 点击任意一行打开详情：版本、来源、安装时间、Loader 行、兼容性、备注、启停、
+  打开设置，以及（匹配到主面板时）打开主面板。详情里的「检查更新」只读调用
+  `pluginManager.listVersions`，显示最新版本、可兼容的新版本、预发布/弃用标记
+  和兼容要求；它不会安装或切换版本，成功结果在 Host 内缓存 5 分钟。
 - 「健康诊断」是只读的第一层静态检查，包括：运行状态为 failed、已启用但没有
-  active 的 Loader 行、已安装但不在 `dsh.profile.bundles` 中、多个皮肤/背景/
-  视觉类插件同时启用（按包名、描述和 keywords 识别），以及设置入口指向了
-  `settings.section` 台账中不存在的页面。它只报告问题并打开详情，不会自动修复或卸载。
+  active 的 Loader 行、bundle 的兼容性/加载错误、已安装但不在
+  `dsh.profile.bundles` 中、多个皮肤/背景/视觉类插件同时启用（按包名、描述和
+  keywords 识别），以及设置入口指向了 `settings.section` 台账中不存在的页面。
+  它只报告问题并打开详情，不会自动修复或卸载。
 - 状态单元格可以通过 `pluginManager.setBundleEnabled` 启停整个 bundle；
   没有 bundle 行时回退到 `setPluginEnabled`。
 - 「打开」会在设置导航内部点击匹配项，不会误点其它位置的同名按钮；

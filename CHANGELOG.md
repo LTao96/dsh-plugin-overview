@@ -2,6 +2,15 @@
 
 **简体中文** · [English](./CHANGELOG.en.md)
 
+## 0.2.8
+
+- 总览行与详情新增兼容性信息：当 `pluginManager.listBundles` 报告
+  `incompatible-version` 或其他 bundle 错误时直接显示；健康诊断也会列出。
+- 详情页新增「检查更新」：只读调用 `pluginManager.listVersions`，展示最新版本、
+  可兼容的新版本、预发布/弃用标记与兼容要求；不会安装或切换版本。
+- 检查结果在 Host 内缓存 5 分钟，插件市场链路异常或包不可更新时展示明确原因。
+- 新增兼容性与更新摘要的单元测试。
+
 ## 0.2.7
 
 - 将 DSH 兼容声明改为官方要求的顶层 `engines.dsh`，范围为 `^0.3.0-rc.1`，

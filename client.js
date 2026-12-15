@@ -84,6 +84,25 @@ window.__ModuleLoader__.load({
         detail: '插件详情',
         close: '关闭',
         version: '版本',
+        compatibility: '兼容性',
+        compatOk: '宿主未报告兼容性问题',
+        compatUnknown: '暂无法判断（未在当前 profile 的 bundles 中）',
+        compatIncompatible: '与当前 DSH 不兼容',
+        compatError: '插件管理器报告问题',
+        checkUpdate: '检查更新',
+        checkingUpdate: '检查更新中…',
+        update: '更新检查',
+        updateNone: '没有发现更新版本',
+        updateFound: '发现更新',
+        updateLatest: '最新版本',
+        updateCompatible: '可更新到',
+        updateNoCompatible: '新版与当前 DSH 不兼容',
+        updateRefused: '无法检查更新',
+        updateDeprecated: '已弃用',
+        updatePrerelease: '预发布',
+        updateMore: '还有',
+        badIncompatible: '不兼容',
+        badError: '异常',
         entryIds: 'Loader 行',
         fold: '收纳第三方设置项',
         foldHint: '只隐藏设置左侧非系统设置页；系统项和「插件总览」保留。隐藏后仍可用本页的「打开」进入。',
@@ -105,7 +124,7 @@ window.__ModuleLoader__.load({
         foldCount: (n) => `已收纳 ${n} 项`,
         diag: '诊断侧栏',
         diagDone: '侧栏诊断已记录',
-        footer: '备注来自 dshmarket 的 Notes；「打开」会尝试点击设置左侧同名项，找不到时复制路径。',
+        footer: '备注和分组保存在本机；「打开」会尝试点击设置左侧同名项，找不到时复制路径。',
       },
       en: {
         title: 'Plugin Dashboard',
@@ -172,6 +191,25 @@ window.__ModuleLoader__.load({
         detail: 'Plugin details',
         close: 'Close',
         version: 'Version',
+        compatibility: 'Compatibility',
+        compatOk: 'No compatibility issue reported',
+        compatUnknown: 'Unknown (not in current profile bundles)',
+        compatIncompatible: 'Incompatible with this DSH',
+        compatError: 'Plugin manager reports an issue',
+        checkUpdate: 'Check updates',
+        checkingUpdate: 'Checking…',
+        update: 'Update check',
+        updateNone: 'No newer version found',
+        updateFound: 'Update available',
+        updateLatest: 'Latest',
+        updateCompatible: 'Compatible update',
+        updateNoCompatible: 'Newer versions are incompatible with this DSH',
+        updateRefused: 'Update check unavailable',
+        updateDeprecated: 'deprecated',
+        updatePrerelease: 'prerelease',
+        updateMore: 'more',
+        badIncompatible: 'incompatible',
+        badError: 'error',
         entryIds: 'Loader rows',
         fold: 'Fold third-party settings',
         foldHint: 'Hides non-core settings pages from the settings nav. Core pages and Plugin Dashboard stay. “Open” still works.',
@@ -193,7 +231,7 @@ window.__ModuleLoader__.load({
         foldCount: (n) => `${n} folded`,
         diag: 'Diagnose nav',
         diagDone: 'Nav snapshot saved',
-        footer: 'Notes come from dshmarket. “Open” tries the matching settings nav item; if it cannot find one, it copies the path.',
+        footer: 'Notes and groups are stored locally. “Open” tries the matching settings nav item; if it cannot find one, it copies the path.',
       },
     };
 
@@ -255,6 +293,7 @@ window.__ModuleLoader__.load({
       .pd-config small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .pd-open { margin-top: 2px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-brand-primary); border-radius: 5px; font: inherit; font-size: 10.5px; padding: 0 5px; cursor: pointer; }
       .pd-date { color: var(--dsw-alias-label-tertiary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .pd-bad { margin-left: 4px; color: var(--dsw-alias-state-error-primary); }
       .pd-muted { color: var(--dsw-alias-label-tertiary); }
       .pd-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; }
       .pd-footer { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
@@ -274,6 +313,13 @@ window.__ModuleLoader__.load({
       .pd-facts { display: grid; grid-template-columns: 82px minmax(0,1fr); gap: 5px 9px; font-size: 11.3px; color: var(--dsw-alias-label-secondary); }
       .pd-facts b { color: var(--dsw-alias-label-tertiary); font-weight: 500; }
       .pd-facts span { overflow-wrap: anywhere; }
+      .pd-update { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1); display: grid; gap: 6px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+      .pd-update-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .pd-update-head b { font-weight: 500; color: var(--dsw-alias-label-tertiary); }
+      .pd-compat { line-height: 1.5; overflow-wrap: anywhere; }
+      .pd-compat[data-status="incompatible"], .pd-compat[data-status="error"] { color: var(--dsw-alias-state-error-primary); }
+      .pd-update-result { line-height: 1.55; overflow-wrap: anywhere; }
+      .pd-update-result small { display: block; color: var(--dsw-alias-label-tertiary); }
       .pd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
       .pd-action { border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border-radius: 7px; font: inherit; font-size: 11.5px; padding: 4px 9px; cursor: pointer; }
       .pd-action[data-primary="true"] { background: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); color: #fff; }
@@ -288,6 +334,30 @@ window.__ModuleLoader__.load({
       const date = new Date(iso);
       if (Number.isNaN(date.getTime())) return '—';
       return `${date.toLocaleDateString('zh-CN')}${approximate ? '≈' : ''}`;
+    }
+
+    function formatCompatibility(compat, copy) {
+      if (!compat || compat.status === 'ok') return copy.compatOk;
+      if (compat.status === 'unknown') return copy.compatUnknown;
+      const detail = [...Object.entries(compat.requirements || {})
+        .filter(([, value]) => typeof value === 'string')
+        .map(([name, value]) => `${name} ${value}`)].join(' · ');
+      if (compat.status === 'incompatible') {
+        const host = compat.runtimeVersion ? ` DSH ${compat.runtimeVersion}` : '';
+        return `${copy.compatIncompatible}${host}${detail ? ` · ${detail}` : ''}`;
+      }
+      const message = compat.message || compat.code || '';
+      return `${copy.compatError}${message ? ` · ${message}` : ''}`;
+    }
+
+    function formatVersionIncompatibility(incompatible) {
+      if (!incompatible) return '';
+      const detail = Object.entries(incompatible.requirements || {})
+        .filter(([, value]) => typeof value === 'string')
+        .map(([name, value]) => `${name} ${value}`)
+        .join(' · ');
+      const host = incompatible.runtimeVersion ? `DSH ${incompatible.runtimeVersion}` : '';
+      return [host, detail].filter(Boolean).join(' · ');
     }
 
     async function copyText(text) {
@@ -856,6 +926,9 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState('');
       const [noteBusy, setNoteBusy] = useState('');
       const [noteDraft, setNoteDraft] = useState('');
+      const [updateBusy, setUpdateBusy] = useState(false);
+      const [updateResult, setUpdateResult] = useState(null);
+      const [updateError, setUpdateError] = useState('');
       const [newGroup, setNewGroup] = useState('');
       const [notice, setNotice] = useState('');
       const [fold, setFold] = useState(() => {
@@ -943,6 +1016,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         setNoteDraft(selected?.note || '');
         setNewGroup('');
+        setUpdateResult(null);
+        setUpdateError('');
       }, [selected]);
 
       useEffect(() => {
@@ -1028,6 +1103,20 @@ window.__ModuleLoader__.load({
         const body = await response.json();
         if (!response.ok || body.ok !== true) throw new Error(body.error || `HTTP ${response.status}`);
         return body;
+      };
+
+      const checkUpdate = async (row) => {
+        if (updateBusy) return;
+        setUpdateBusy(true);
+        setUpdateError('');
+        try {
+          const body = await postJson('/plugin-overview/update-check', { packageName: row.packageName });
+          setUpdateResult(body);
+        } catch (error) {
+          setUpdateError(error instanceof Error ? error.message : String(error));
+        } finally {
+          setUpdateBusy(false);
+        }
       };
 
       const updateAutoSummary = async (checked) => {
@@ -1205,6 +1294,33 @@ window.__ModuleLoader__.load({
         } catch (error) {
           setNotice(`${copy.failed}: ${error instanceof Error ? error.message : String(error)}`);
         }
+      };
+
+      const renderUpdateResult = (row) => {
+        if (updateBusy) return h('div', { className: 'pd-muted' }, copy.checkingUpdate);
+        if (updateError) return h('div', { className: 'pd-error' }, `${copy.updateRefused} · ${updateError}`);
+        const result = updateResult;
+        if (!result || result.packageName !== row.packageName) return null;
+        if (result.status === 'refused') {
+          return h('div', { className: 'pd-update-result' }, `${copy.updateRefused}${result.reason ? ` · ${result.reason}` : ''}`);
+        }
+        if (result.status !== 'listed') return null;
+        if (!result.latest) return h('div', { className: 'pd-update-result' }, copy.updateNone);
+        const latest = result.latest;
+        const compatible = result.latestCompatible;
+        const suffix = [
+          latest.prerelease ? copy.updatePrerelease : '',
+          latest.deprecated ? copy.updateDeprecated : '',
+          latest.incompatible ? formatVersionIncompatibility(latest.incompatible) : '',
+        ].filter(Boolean).join(' · ');
+        return h('div', { className: 'pd-update-result' },
+          h('div', null, compatible
+            ? `${copy.updateFound} · ${copy.updateCompatible}: ${compatible.version}`
+            : copy.updateNoCompatible),
+          h('small', null, `${copy.updateLatest}: ${latest.version}${suffix ? ` · ${suffix}` : ''}`),
+          result.newerCount > (result.versions?.length || 0) && h('small', null,
+            `${copy.updateMore} ${result.newerCount - (result.versions?.length || 0)}`)
+        );
       };
 
       return h('div', { className: 'pd-wrap', 'data-plugin-overview': true },
@@ -1394,7 +1510,11 @@ window.__ModuleLoader__.load({
                 )),
                 h('td', null,
                   h('div', { className: 'pd-name' }, row.name),
-                  h('div', { className: 'pd-pkg' }, `${row.packageName} · ${row.version}`)
+                  h('div', { className: 'pd-pkg' },
+                    `${row.packageName} · ${row.version}`,
+                    row.compatibility?.status === 'incompatible' && h('span', { className: 'pd-bad' }, copy.badIncompatible),
+                    row.compatibility?.status === 'error' && h('span', { className: 'pd-bad' }, copy.badError)
+                  )
                 ),
                 h('td', null, h('div', { className: 'pd-note' }, row.note || copy.noNote)),
                 h('td', null, h('span', { className: 'pd-pill' }, row.group)),
@@ -1482,6 +1602,22 @@ window.__ModuleLoader__.load({
               h('span', null, `${selected.activeRows}/${selected.rows || 0}`),
               h('b', null, copy.entryIds),
               h('span', null, (selected.entryIds || []).join(', ') || '—')
+            ),
+            h('div', { className: 'pd-update' },
+              h('div', { className: 'pd-update-head' },
+                h('b', null, copy.update),
+                h('button', {
+                  type: 'button',
+                  className: 'pd-action',
+                  disabled: updateBusy,
+                  onClick: () => void checkUpdate(selected),
+                }, updateBusy ? copy.checkingUpdate : copy.checkUpdate)
+              ),
+              h('div', {
+                className: 'pd-compat',
+                'data-status': selected.compatibility?.status || 'unknown',
+              }, formatCompatibility(selected.compatibility, copy)),
+              renderUpdateResult(selected)
             ),
             h('div', { className: 'pd-actions' },
               h('button', {

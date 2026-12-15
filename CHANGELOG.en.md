@@ -2,6 +2,19 @@
 
 [简体中文](./CHANGELOG.md) · **English**
 
+## 0.2.8
+
+- Rows and details now surface compatibility information from
+  `pluginManager.listBundles` (`incompatible-version` and other bundle errors),
+  and the health check reports them too.
+- Added a read-only “Check updates” action in details. It calls
+  `pluginManager.listVersions` and shows the latest version, newest compatible
+  update, prerelease/deprecation markers and compatibility requirements. It
+  never installs or switches versions.
+- Successful checks are cached in the Host for five minutes; unupdatable
+  plugins and registry failures show a clear reason.
+- Added unit tests for compatibility mapping and update summaries.
+
 ## 0.2.7
 
 - Moved the DSH compatibility declaration to the official top-level

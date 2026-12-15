@@ -51,13 +51,18 @@ Settings → **插件总览** (order 130).
 - Install date is the package directory birth time; linked packages are marked
   with `≈`. pnpm reinstall/migration can refresh it, so it is approximate.
 - Click a row for a detail panel: version, source, install time, loader rows,
-  notes, enable/disable, open settings and (when mapped) open main panel.
+  compatibility, notes, enable/disable, open settings and (when mapped) open
+  main panel. “Check updates” performs a read-only
+  `pluginManager.listVersions` call and shows the latest version, newest
+  compatible update, prerelease/deprecation markers and compatibility
+  requirements. It never installs or switches versions, and successful results
+  are cached in the Host for five minutes.
 - “健康诊断” is read-only first-layer static checks: failed/inactive runtime
-  rows, packages absent from `dsh.profile.bundles`, multiple visual/background
-  plugins enabled (detected from package names/descriptions/keywords), and
-  settings-target labels that the live `settings.section` ledger cannot
-  resolve. It reports issues and opens details; it does not auto-repair or
-  uninstall.
+  rows, bundle compatibility/load errors, packages absent from
+  `dsh.profile.bundles`, multiple visual/background plugins enabled (detected
+  from package names/descriptions/keywords), and settings-target labels that
+  the live `settings.section` ledger cannot resolve. It reports issues and
+  opens details; it does not auto-repair or uninstall.
 - The status cell can enable/disable the whole bundle through
   `pluginManager.setBundleEnabled` (falling back to `setPluginEnabled` when no
   bundle row exists).
