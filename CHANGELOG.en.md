@@ -2,6 +2,19 @@
 
 [简体中文](./CHANGELOG.md) · **English**
 
+## 0.2.7
+
+- Moved the DSH compatibility declaration to the official top-level
+  `engines.dsh` field (`^0.3.0-rc.1`, covering the current DSH `0.3.0-rc.1`)
+  and removed the unread `dsh.engines` field.
+- Audited the Host/Client API surface against the DSH 0.2.1 → 0.3.0 upgrade
+  guides: authenticated WebServer routes, optional LLM request `purpose`,
+  React 19 client runtime, `layout.selectPanel`,
+  `agentDefaultModel.currentSelection`, and `pluginManager` methods remain
+  compatible with the implementation.
+- Corrected the README note about where main-sidebar order/visibility is stored.
+- Added a regression test for the manifest compatibility declaration.
+
 ## 0.2.6
 
 - Main-sidebar order/visibility now lives in the host `state.json`, so it

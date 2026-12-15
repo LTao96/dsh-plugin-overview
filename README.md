@@ -16,6 +16,9 @@ npm 页面：https://www.npmjs.com/package/dsh-plugin-overview
 
 安装后重启 DSH，在 设置 → 插件总览 打开。
 
+当前版本面向 DSH `0.3.0-rc.1` 及之后的 `0.3.x`，支持范围声明在顶层
+`engines.dsh`（`^0.3.0-rc.1`）。仍在使用 DSH `0.2.x` 的可以继续使用 `0.2.6`。
+
 ## 入口位置
 
 设置 → **插件总览**（order 130）。
@@ -55,7 +58,8 @@ npm 页面：https://www.npmjs.com/package/dsh-plugin-overview
 - 主面板入口会自动匹配实时的 `sidebar.panellist` 台账；少量已知面板通过
   `PANEL_IDS` 作为兜底，用于没有暴露侧栏入口的插件。
 - 「主侧栏顺序」通过 CSS `order` 上下移动主侧栏的直连面板按钮，并可为每个入口
-  单独勾选显示/隐藏；顺序和隐藏状态保存在 localStorage。核心入口（插件、设置、
+  单独勾选显示/隐藏；顺序和隐藏状态保存在 `$DSH_HOME/plugin-overview/state.json`
+  的 `panel` 字段，并在插件加载时持续生效。核心入口（插件、设置、
   「更多」）不能隐藏。导航容器通过 `sidebar.panellist` 的实时标签识别；匹配不到时
   隐藏该控件。
 

@@ -2,6 +2,16 @@
 
 **简体中文** · [English](./CHANGELOG.en.md)
 
+## 0.2.7
+
+- 将 DSH 兼容声明改为官方要求的顶层 `engines.dsh`，范围为 `^0.3.0-rc.1`，
+  覆盖当前 DSH `0.3.0-rc.1`；移除不会被兼容性检查读取的 `dsh.engines`。
+- 按 DSH 0.2.1 至 0.3.0 升级指南核对 Host/Client API：WebServer 路由默认认证、
+  LLM 请求 `purpose` 可选、React 19 客户端运行时、`layout.selectPanel`、
+  `agentDefaultModel.currentSelection` 与 `pluginManager` 方法均与现有实现兼容。
+- 修正 README 中主侧栏顺序/隐藏存储位置的说明。
+- 增加 manifest 兼容性回归测试。
+
 ## 0.2.6
 
 - 主侧栏顺序/隐藏状态改存到 Host 的 `state.json`，重启后仍然生效。

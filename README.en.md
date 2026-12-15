@@ -21,6 +21,10 @@ npm page: https://www.npmjs.com/package/dsh-plugin-overview
 
 Restart DSH, then open Settings → 插件总览.
 
+This release targets DSH `0.3.0-rc.1` and later `0.3.x` releases. The range is
+declared in the top-level `engines.dsh` field (`^0.3.0-rc.1`). DSH `0.2.x`
+users can stay on `0.2.6`.
+
 ## Where it appears
 
 Settings → **插件总览** (order 130).
@@ -71,8 +75,10 @@ Settings → **插件总览** (order 130).
   `PANEL_IDS` fallback covers known panels that do not expose a sidebar entry.
 - “主侧栏顺序” moves direct panel buttons in the main sidebar up/down with CSS
   `order`, and each entry can be shown or hidden with a checkbox. Order and
-  visibility persist in localStorage. Core entries (Plugins, Settings, More)
-  cannot be hidden. The nav container is recognized from the live
+  visibility live in the `panel` field of
+  `$DSH_HOME/plugin-overview/state.json` and are applied whenever the plugin
+  loads. Core entries (Plugins, Settings, More) cannot be hidden. The nav
+  container is recognized from the live
   `sidebar.panellist` labels; if no labels match, the control is hidden.
 
 ## Development
