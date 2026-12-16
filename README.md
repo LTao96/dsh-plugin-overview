@@ -43,6 +43,9 @@ npm 页面：https://www.npmjs.com/package/dsh-plugin-overview
   打开设置，以及（匹配到主面板时）打开主面板。详情里的「检查更新」只读调用
   `pluginManager.listVersions`，显示最新版本、可兼容的新版本、预发布/弃用标记
   和兼容要求；它不会安装或切换版本，成功结果在 Host 内缓存 5 分钟。
+- 插件总览也会检查自身是否有新版本：只有 npm 类安装（非 `link:`、`file:`、
+  `workspace:`）会自动查询，发现兼容的新版本时在页面顶部提示；底栏显示当前
+  版本，本地链接安装会标注「本地安装，不检查更新」。自身不会混进插件列表。
 - 「健康诊断」是只读的第一层静态检查，包括：运行状态为 failed、已启用但没有
   active 的 Loader 行、bundle 的兼容性/加载错误、已安装但不在
   `dsh.profile.bundles` 中、多个皮肤/背景/视觉类插件同时启用（按包名、描述和

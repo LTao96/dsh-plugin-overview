@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { isVisualPackage, normalizeEnabled, normalizeState } from '../index.js';
+import { isVisualPackage, normalizeEnabled, normalizeState, summarizeUpdateCheck } from '../index.js';
 
 test('defaults keep automatic AI summaries off', () => {
   const state = normalizeState(null);
@@ -53,4 +53,39 @@ test('visual detection does not depend on a fixed package list', () => {
   assert.equal(isVisualPackage('@scope/dsh-wallpaper-engine', {}), true);
   assert.equal(isVisualPackage('dsh-sync', {}), false);
   assert.equal(isVisualPackage('beauticode-dsh', {}), true);
+});
+
+test('update summary only flags versions newer than the installed one', () => {
+  const listed = {
+    status: 'listed',
+    installed: '0.2.8',
+    versions: [
+      { version: '0.2.9', prerelease: false, tags: ['latest'] },
+      { version: '0.2.8', prerelease: false },
+    ],
+    omitted: 0,
+  };
+  const newer = summarizeUpdateCheck(listed, 'dsh-plugin-overview', '0.2.8');
+  assert.equal(newer.latestCompatible.version, '0.2.9');
+  assert.equal(newer.updateAvailable, true);
+
+  const current = summarizeUpdateCheck({
+    ...listed,
+    versions: [{ version: '0.2.8', prerelease: false }],
+  }, 'dsh-plugin-overview', '0.2.8');
+  assert.equal(current.updateAvailable, false);
+
+  const prerelease = summarizeUpdateCheck({
+    ...listed,
+    versions: [{ version: '0.2.9-rc.1', prerelease: true }],
+  }, 'dsh-plugin-overview', '0.2.8');
+  assert.equal(prerelease.latestCompatible.version, '0.2.9-rc.1');
+  assert.equal(prerelease.updateAvailable, true);
+
+  const incompatible = summarizeUpdateCheck({
+    ...listed,
+    versions: [{ version: '0.3.0', incompatible: { requirements: { dsh: '^0.3.0' } } }],
+  }, 'dsh-plugin-overview', '0.2.8');
+  assert.equal(incompatible.latestCompatible, null);
+  assert.equal(incompatible.updateAvailable, false);
 });

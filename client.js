@@ -101,6 +101,10 @@ window.__ModuleLoader__.load({
         updateDeprecated: '已弃用',
         updatePrerelease: '预发布',
         updateMore: '还有',
+        selfUpdate: (next, current) => `插件总览有新版本 ${next}（当前 ${current}）`,
+        selfUpdateOpen: '查看 npm',
+        selfVersion: (version) => `本插件 v${version}`,
+        selfLocal: '本地安装，不检查更新',
         badIncompatible: '不兼容',
         badError: '异常',
         entryIds: 'Loader 行',
@@ -208,6 +212,10 @@ window.__ModuleLoader__.load({
         updateDeprecated: 'deprecated',
         updatePrerelease: 'prerelease',
         updateMore: 'more',
+        selfUpdate: (next, current) => `Plugin Overview update ${next} available (current ${current})`,
+        selfUpdateOpen: 'View on npm',
+        selfVersion: (version) => `This plugin v${version}`,
+        selfLocal: 'local install; updates not checked',
         badIncompatible: 'incompatible',
         badError: 'error',
         entryIds: 'Loader rows',
@@ -242,6 +250,8 @@ window.__ModuleLoader__.load({
       .pd-head p { margin: 3px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
       .pd-stats { display: flex; flex-wrap: wrap; gap: 6px; }
       .pd-stat { border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); border-radius: 999px; padding: 2px 9px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+      .pd-self-update { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border: 1px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-layer-2); border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--dsw-alias-label-primary); }
+      .pd-self-update a { color: var(--dsw-alias-brand-primary); font-weight: 500; text-decoration: none; }
       .pd-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
       .pd-search { flex: 1 1 260px; min-width: 180px; height: 32px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px; }
       .pd-search:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
@@ -296,7 +306,8 @@ window.__ModuleLoader__.load({
       .pd-bad { margin-left: 4px; color: var(--dsw-alias-state-error-primary); }
       .pd-muted { color: var(--dsw-alias-label-tertiary); }
       .pd-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; }
-      .pd-footer { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+      .pd-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+      .pd-self-version { white-space: nowrap; }
       .pd-overlay { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 18px; }
       .pd-modal { width: min(620px, 94vw); max-height: 86vh; overflow: auto; background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-primary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; box-shadow: 0 18px 60px rgba(0,0,0,.35); padding: 15px; }
       .pd-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -369,8 +380,20 @@ window.__ModuleLoader__.load({
       }
     }
 
+    async function requestUpdateCheck(packageName) {
+      const response = await fetch('/plugin-overview/update-check', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ packageName }),
+      });
+      const body = await response.json();
+      if (!response.ok || body.ok !== true) throw new Error(body.error || `HTTP ${response.status}`);
+      return body;
+    }
+
     function useDashboardData() {
-      const [state, setState] = useState({ loading: true, error: '', rows: [], groups: [], health: [], settings: { autoSummary: false } });
+      const [state, setState] = useState({ loading: true, error: '', rows: [], groups: [], health: [], settings: { autoSummary: false }, self: null });
       const load = async (options = {}) => {
         const quiet = options?.quiet === true;
         // A toggle/note refresh must not swap the list for the loading line:
@@ -388,12 +411,13 @@ window.__ModuleLoader__.load({
             groups: Array.isArray(body.groups) ? body.groups : [],
             health: Array.isArray(body.health) ? body.health : [],
             settings: body.settings && typeof body.settings === 'object' ? body.settings : { autoSummary: false },
+            self: body.self && typeof body.self === 'object' ? body.self : null,
           });
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           setState((prev) => prev.rows.length > 0
             ? { ...prev, loading: false, error: message }
-            : { loading: false, error: message, rows: [], groups: [], health: [], settings: { autoSummary: false } });
+            : { loading: false, error: message, rows: [], groups: [], health: [], settings: { autoSummary: false }, self: null });
         }
       };
       useEffect(() => { void load(); }, []);
@@ -913,7 +937,7 @@ window.__ModuleLoader__.load({
 
     function Dashboard() {
       const copy = isZh() ? COPY.zh : COPY.en;
-      const { loading, error, rows, groups, health, settings, reload } = useDashboardData();
+      const { loading, error, rows, groups, health, settings, self, reload } = useDashboardData();
       const [query, setQuery] = useState('');
       const [filter, setFilter] = useState('all');
       const [groupFilter, setGroupFilter] = useState('all');
@@ -929,6 +953,7 @@ window.__ModuleLoader__.load({
       const [updateBusy, setUpdateBusy] = useState(false);
       const [updateResult, setUpdateResult] = useState(null);
       const [updateError, setUpdateError] = useState('');
+      const [selfUpdate, setSelfUpdate] = useState(null);
       const [newGroup, setNewGroup] = useState('');
       const [notice, setNotice] = useState('');
       const [fold, setFold] = useState(() => {
@@ -938,6 +963,8 @@ window.__ModuleLoader__.load({
       const sections = useSectionList();
       const panels = usePanelList();
       const [excluded, setExcluded] = useState(readExcluded);
+      const selfSource = typeof self?.source === 'string' ? self.source : '';
+      const selfLocal = /^(link:|file:|workspace:)/i.test(selfSource);
       const thirdPartySections = useMemo(() => sections.filter((section) => !CORE_SECTION_IDS.has(section.id)), [sections]);
       const resolvedRows = useMemo(() => rows.map((row) => ({
         ...row,
@@ -1025,6 +1052,18 @@ window.__ModuleLoader__.load({
       }, [settings?.autoSummary]);
 
       useEffect(() => {
+        if (!self?.packageName || !self?.version || selfLocal) {
+          setSelfUpdate(null);
+          return undefined;
+        }
+        let cancelled = false;
+        requestUpdateCheck(self.packageName)
+          .then((body) => { if (!cancelled) setSelfUpdate(body); })
+          .catch(() => { if (!cancelled) setSelfUpdate(null); });
+        return () => { cancelled = true; };
+      }, [self?.packageName, self?.version, selfLocal]);
+
+      useEffect(() => {
         if (!selected) return undefined;
         const onKey = (event) => { if (event.key === 'Escape') setSelected(null); };
         window.addEventListener('keydown', onKey);
@@ -1110,7 +1149,7 @@ window.__ModuleLoader__.load({
         setUpdateBusy(true);
         setUpdateError('');
         try {
-          const body = await postJson('/plugin-overview/update-check', { packageName: row.packageName });
+          const body = await requestUpdateCheck(row.packageName);
           setUpdateResult(body);
         } catch (error) {
           setUpdateError(error instanceof Error ? error.message : String(error));
@@ -1308,6 +1347,12 @@ window.__ModuleLoader__.load({
         if (!result.latest) return h('div', { className: 'pd-update-result' }, copy.updateNone);
         const latest = result.latest;
         const compatible = result.latestCompatible;
+        if (result.updateAvailable === false) {
+          return h('div', { className: 'pd-update-result' },
+            h('div', null, copy.updateNone),
+            h('small', null, `${copy.updateLatest}: ${latest.version}`)
+          );
+        }
         const suffix = [
           latest.prerelease ? copy.updatePrerelease : '',
           latest.deprecated ? copy.updateDeprecated : '',
@@ -1339,6 +1384,18 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'pd-refresh', onClick: reload }, copy.refresh)
           )
         ),
+        selfUpdate?.status === 'listed' && selfUpdate.updateAvailable && selfUpdate.latestCompatible
+          && h('div', { className: 'pd-self-update' },
+            h('span', null, copy.selfUpdate(
+              `${selfUpdate.latestCompatible.version}${selfUpdate.latestCompatible.prerelease ? ` · ${copy.updatePrerelease}` : ''}`,
+              selfUpdate.installed || self?.version || '—'
+            )),
+            h('a', {
+              href: 'https://www.npmjs.com/package/dsh-plugin-overview',
+              target: '_blank',
+              rel: 'noreferrer',
+            }, copy.selfUpdateOpen)
+          ),
         h('div', { className: 'pd-stats' },
           h('span', { className: 'pd-stat' }, `${copy.all} ${stats.total}`),
           h('span', { className: 'pd-stat' }, `${copy.enabled} ${stats.enabled}`),
@@ -1533,7 +1590,11 @@ window.__ModuleLoader__.load({
           )
         ),
         !loading && !error && filtered.length === 0 && h('div', { className: 'pd-muted' }, copy.empty),
-        h('div', { className: 'pd-footer' }, copy.footer),
+        h('div', { className: 'pd-footer' },
+          h('span', null, copy.footer),
+          self?.version && h('span', { className: 'pd-self-version' },
+            `${copy.selfVersion(self.version)}${selfLocal ? ` · ${copy.selfLocal}` : ''}`)
+        ),
         selected && h('div', { className: 'pd-overlay', onClick: () => setSelected(null) },
           h('div', { className: 'pd-modal', role: 'dialog', 'aria-modal': 'true', onClick: (event) => event.stopPropagation() },
             h('div', { className: 'pd-modal-head' },

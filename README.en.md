@@ -57,6 +57,11 @@ Settings → **插件总览** (order 130).
   compatible update, prerelease/deprecation markers and compatibility
   requirements. It never installs or switches versions, and successful results
   are cached in the Host for five minutes.
+- The overview also checks itself for updates. Only npm-style installs (not
+  `link:`, `file:` or `workspace:`) query automatically; a compatible newer
+  version appears in a banner at the top. The footer shows the current version
+  and marks local linked installs as not checked. Self never enters the plugin
+  list.
 - “健康诊断” is read-only first-layer static checks: failed/inactive runtime
   rows, bundle compatibility/load errors, packages absent from
   `dsh.profile.bundles`, multiple visual/background plugins enabled (detected

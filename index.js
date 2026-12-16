@@ -442,6 +442,45 @@ function normalizeUpdateVersion(value) {
   };
 }
 
+function parseVersion(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim());
+  if (!match) return null;
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    prerelease: match[4] ? match[4].split('.') : [],
+  };
+}
+
+function compareVersions(left, right) {
+  const a = parseVersion(left);
+  const b = parseVersion(right);
+  if (!a || !b) return null;
+  for (let index = 0; index < 3; index += 1) {
+    if (a.core[index] !== b.core[index]) return a.core[index] < b.core[index] ? -1 : 1;
+  }
+  if (a.prerelease.length === 0 && b.prerelease.length === 0) return 0;
+  if (a.prerelease.length === 0) return 1;
+  if (b.prerelease.length === 0) return -1;
+  const length = Math.max(a.prerelease.length, b.prerelease.length);
+  for (let index = 0; index < length; index += 1) {
+    const leftPart = a.prerelease[index];
+    const rightPart = b.prerelease[index];
+    if (leftPart === undefined) return -1;
+    if (rightPart === undefined) return 1;
+    const leftNumber = /^\d+$/.test(leftPart);
+    const rightNumber = /^\d+$/.test(rightPart);
+    if (leftNumber && rightNumber) {
+      if (Number(leftPart) !== Number(rightPart)) return Number(leftPart) < Number(rightPart) ? -1 : 1;
+    } else if (leftNumber !== rightNumber) {
+      return leftNumber ? -1 : 1;
+    } else if (leftPart !== rightPart) {
+      return leftPart < rightPart ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
 function summarizeUpdateCheck(result, packageName, installed) {
   const base = {
     packageName,
@@ -461,11 +500,13 @@ function summarizeUpdateCheck(result, packageName, installed) {
   const latest = versions[0] || null;
   const compatibleVersions = versions.filter((version) => !version.incompatible && !version.deprecated);
   const latestCompatible = compatibleVersions.find((version) => !version.prerelease) || compatibleVersions[0] || null;
+  const comparison = latestCompatible ? compareVersions(latestCompatible.version, base.installed) : null;
   return {
     ...base,
     status: 'listed',
     latest,
     latestCompatible,
+    updateAvailable: Boolean(latestCompatible) && comparison !== null && comparison > 0,
     versions: versions.slice(0, 8),
     newerCount: versions.length + (Number.isFinite(result.omitted) ? Math.max(0, result.omitted) : 0),
   };
@@ -527,6 +568,12 @@ async function buildData(ctx) {
     if (entry.name) pluginByModule.set(entry.name, entry);
   }
   const dependencies = profile.dependencies || {};
+  const selfPkg = readJson(join(dir, 'node_modules', SELF_PACKAGE, 'package.json'), {});
+  const self = {
+    packageName: SELF_PACKAGE,
+    version: typeof selfPkg.version === 'string' ? selfPkg.version : '',
+    source: typeof dependencies[SELF_PACKAGE] === 'string' ? dependencies[SELF_PACKAGE] : '',
+  };
   const rows = Object.keys(dependencies)
     .filter((name) => name !== SELF_PACKAGE)
     .map((name) => {
@@ -652,6 +699,7 @@ async function buildData(ctx) {
     settings: state.settings,
     panel: state.panel,
     health,
+    self,
     rows,
   };
 }

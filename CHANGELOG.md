@@ -2,6 +2,17 @@
 
 **简体中文** · [English](./CHANGELOG.en.md)
 
+## 0.2.9
+
+- 总览顶部新增自身更新提示：通过 `pluginManager.listVersions` 检查
+  `dsh-plugin-overview` 自身，有兼容新版本时显示版本和 npm 入口；不会把自身
+  混进插件列表，也不会自动安装或切换版本。
+- 只有非 `link:`、`file:`、`workspace:` 安装才自动检查自身；本地链接安装会在
+  底栏标注「本地安装，不检查更新」。
+- 更新摘要新增 `updateAvailable`，只有候选版本确实高于已安装版本时才提示更新。
+- 底栏显示当前插件版本；新增版本比较和自身更新摘要测试，防止把旧版本或同版本
+  误报为更新。
+
 ## 0.2.8
 
 - 总览行与详情新增兼容性信息：当 `pluginManager.listBundles` 报告

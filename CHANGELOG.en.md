@@ -2,6 +2,20 @@
 
 [简体中文](./CHANGELOG.md) · **English**
 
+## 0.2.9
+
+- Added a self-update banner: the overview checks `dsh-plugin-overview` itself via
+  `pluginManager.listVersions` and, when a compatible newer version exists, shows
+  the versions and npm link. Self never enters the plugin list, and nothing is
+  installed or switched automatically.
+- Automatic self-checks only run for non-local installs (not `link:`, `file:` or
+  `workspace:`). Local linked installs are marked “local install, not checked” in
+  the footer.
+- Update summaries now expose `updateAvailable`; a candidate must be strictly
+  newer than the installed version to prompt.
+- The footer shows the current version. Added tests for version comparison and
+  self-update summaries so older or equal versions are not reported as updates.
+
 ## 0.2.8
 
 - Rows and details now surface compatibility information from
