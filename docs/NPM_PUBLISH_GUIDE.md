@@ -123,10 +123,10 @@ C:\Users\<用户名>\.npmrc
 | `type` | `module` 表示 ESM |
 | `main` / `exports` | 包入口 |
 | `files` | 真正打包进 tarball 的文件 |
-| `engines` | Node 版本要求 |
+| `engines.node` | Node 版本要求 |
+| `engines.dsh` | 支持的 DSH 版本范围（必须写在顶层，不能放在 `dsh.engines` 下） |
 | `dsh.bundle` | DSH 插件 bundle 清单 |
 | `dsh.client` | 浏览器端入口/注入 |
-| `dsh.engines.dsh` | 支持的 DSH 版本 |
 | `repository` / `homepage` / `bugs` | GitHub 链接 |
 | `publishConfig` | 发布到哪个 registry、是否 public |
 

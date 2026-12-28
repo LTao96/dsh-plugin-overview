@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-overview",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "license": "MIT",
   "description": "本地已装插件总览：不下载插件，和插件市场搭配；一键收纳第三方插件设置，AI 整理备注与分组，配合健康诊断和启停，让插件不再乱而不知。",
   "type": "module",
@@ -35,7 +35,7 @@
   ],
   "engines": {
     "node": ">=20",
-    "dsh": "^0.3.0-rc.1"
+    "dsh": ">=0.2.1-rc.1 <0.5.0-0"
   },
   "scripts": {
     "check": "node --check index.js && node --check client.js",

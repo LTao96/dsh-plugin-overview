@@ -21,9 +21,10 @@ npm page: https://www.npmjs.com/package/dsh-plugin-overview
 
 Restart DSH, then open Settings → 插件总览.
 
-This release targets DSH `0.3.0-rc.1` and later `0.3.x` releases. The range is
-declared in the top-level `engines.dsh` field (`^0.3.0-rc.1`). DSH `0.2.x`
-users can stay on `0.2.6`.
+Starting with `0.2.10`, support is declared in the top-level `engines.dsh` field
+as `>=0.2.1-rc.1 <0.5.0-0`, covering DSH `0.2.1-rc.1` through `0.4.x`; `0.5.x`
+is not yet verified. The current version was reloaded and verified on
+`0.4.0-rc.1`; older versions were checked against their plugin APIs.
 
 ## Where it appears
 

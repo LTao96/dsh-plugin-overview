@@ -2,6 +2,21 @@
 
 [简体中文](./CHANGELOG.md) · **English**
 
+## 0.2.10
+
+- Widened the DSH compatibility range to `>=0.2.1-rc.1 <0.5.0-0`, covering DSH
+  `0.2.1-rc.1` through `0.4.x`, still declared in top-level `engines.dsh`.
+- Audited the plugin API surface against DSH `0.2.1-rc.1` and `0.4.0-rc.1`:
+  plugin-manager list/toggle/update methods, WebServer routes, `llm.stream`,
+  `agentDefaultModel`, `layout.selectPanel`, `ctx.slots`, and Cordis event calls
+  use guarded interfaces available in both versions; older versions without
+  `listVersions` still report that update checks are unavailable.
+- Reloaded under DSH `0.4.0-rc.1`: bundle `0.2.10` enabled,
+  `include:plugin-overview` active, and the `plugin-overview` occupant in
+  `settings.section` active.
+- Fixed the publish guide's engine field location and updated the manifest
+  range test.
+
 ## 0.2.9
 
 - Added a self-update banner: the overview checks `dsh-plugin-overview` itself via

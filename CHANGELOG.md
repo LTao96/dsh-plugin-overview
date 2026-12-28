@@ -2,6 +2,20 @@
 
 **简体中文** · [English](./CHANGELOG.en.md)
 
+## 0.2.10
+
+- 将 DSH 兼容范围扩大为 `>=0.2.1-rc.1 <0.5.0-0`，同时覆盖 DSH
+  `0.2.1-rc.1` 至 `0.4.x`；继续使用顶层 `engines.dsh` 声明。
+- 对照 DSH `0.2.1-rc.1` 和 `0.4.0-rc.1` 的插件 API 核对：插件管理器的
+  列表/启停/更新方法、WebServer 路由、LLM `stream`、`agentDefaultModel`、
+  `layout.selectPanel`、`ctx.slots` 和 Cordis 事件调用均使用带守卫的现有
+  接口；旧版没有 `listVersions` 时仍会明确显示无法检查更新。
+- 在 DSH `0.4.0-rc.1` 重新加载验证：bundle `0.2.10` 启用、
+  `include:plugin-overview` 为 active、`settings.section` 中
+  `plugin-overview` 占用者 active。
+- 修正发布文档中的引擎字段位置为顶层 `engines.dsh`；manifest 测试更新为
+  新的兼容范围。
+
 ## 0.2.9
 
 - 总览顶部新增自身更新提示：通过 `pluginManager.listVersions` 检查
